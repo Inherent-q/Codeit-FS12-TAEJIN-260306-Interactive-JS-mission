@@ -10,8 +10,10 @@ const remainingCount = document.getElementById("remaining-count");
 // 남은 항목 수 업데이트
 function updateCount() {
   // Phase 2에서 만든 코드를 가져오세요
+    remainingCount.textContent = todoList.querySelectorAll('.todo-item:not(.done)').length
   // 미션 ③: 완료된 항목(.done)은 제외하고 카운트하기
   // 힌트: todoList.querySelectorAll('.todo-item:not(.done)').length
+
 }
 
 // 할 일 추가 함수 (Phase 2 코드를 가져오세요)
@@ -29,7 +31,22 @@ function addTodo() {
     // e.target.checked 가 true이면 done 클래스 추가
     // false이면 done 클래스 제거
     // 여기에 코드를 작성하세요 ↓
+    // if (e.target.checked == true){
+    //   checkbox.className = 'done'
+    // } else {checkbox.className = ''}
+    if (e.target.checked == true){
+      li.className = "todo-item done"
+    } else {
+      li.className = "todo-item"
+    }
+    updateCount();
   });
+
+  // 근데 클로드는 li.classList.add('done')
+  // li.classList.remove('done')
+  //  이 방식을 추천함.
+  // 혹시 다른 클래스가 추가될 경우를 대비하여
+
 
   const span = document.createElement("span");
   span.textContent = text;
@@ -61,4 +78,7 @@ todoInput.addEventListener("keydown", function (e) {
 
   // Enter 키일 때 addTodo() 호출하기
   // 여기에 코드를 작성하세요 ↓
+  if (e.key == 'Enter') {
+    addTodo();
+  }
 });
