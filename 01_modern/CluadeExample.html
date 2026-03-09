@@ -1,0 +1,1123 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>델타 헤지 메커니즘</title>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;700;900&family=Space+Mono:wght@400;700&display=swap");
+
+      :root {
+        --red: #ff2d2d;
+        --orange: #ff6b00;
+        --yellow: #ffd600;
+        --dark: #0a0a0f;
+        --darker: #060608;
+        --mid: #12121a;
+        --border: #1e1e2e;
+        --text: #e8e8f0;
+        --muted: #666688;
+        --green: #00ff88;
+        --blue: #4488ff;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        background: var(--darker);
+        color: var(--text);
+        font-family: "Noto Sans KR", sans-serif;
+        min-height: 100vh;
+        overflow-x: hidden;
+      }
+
+      .page {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 48px 24px;
+      }
+
+      /* HEADER */
+      .header {
+        text-align: center;
+        margin-bottom: 64px;
+        position: relative;
+      }
+
+      .header::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 0;
+        right: 0;
+        height: 1px;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          var(--red),
+          transparent
+        );
+        opacity: 0.4;
+      }
+
+      .header-tag {
+        font-family: "Space Mono", monospace;
+        font-size: 11px;
+        letter-spacing: 4px;
+        color: var(--red);
+        text-transform: uppercase;
+        margin-bottom: 16px;
+        display: block;
+      }
+
+      .header h1 {
+        font-size: 36px;
+        font-weight: 900;
+        letter-spacing: -1px;
+        line-height: 1.1;
+      }
+
+      .header h1 span {
+        color: var(--red);
+      }
+
+      /* SECTION TITLE */
+      .section-title {
+        font-family: "Space Mono", monospace;
+        font-size: 11px;
+        letter-spacing: 3px;
+        color: var(--muted);
+        text-transform: uppercase;
+        margin-bottom: 24px;
+        padding-left: 12px;
+        border-left: 2px solid var(--red);
+      }
+
+      /* ===== MECHANISM FLOW ===== */
+      .mechanism {
+        margin-bottom: 80px;
+      }
+
+      .flow-container {
+        position: relative;
+      }
+
+      .flow-step {
+        display: flex;
+        align-items: stretch;
+        margin-bottom: 0;
+        opacity: 0;
+        transform: translateX(-20px);
+        animation: slideIn 0.5s forwards;
+      }
+
+      .flow-step:nth-child(1) {
+        animation-delay: 0.1s;
+      }
+      .flow-step:nth-child(2) {
+        animation-delay: 0.2s;
+      }
+      .flow-step:nth-child(3) {
+        animation-delay: 0.3s;
+      }
+      .flow-step:nth-child(4) {
+        animation-delay: 0.4s;
+      }
+      .flow-step:nth-child(5) {
+        animation-delay: 0.5s;
+      }
+      .flow-step:nth-child(6) {
+        animation-delay: 0.6s;
+      }
+      .flow-step:nth-child(7) {
+        animation-delay: 0.7s;
+      }
+
+      @keyframes slideIn {
+        to {
+          opacity: 1;
+          transform: translateX(0);
+        }
+      }
+
+      .step-connector {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 48px;
+        flex-shrink: 0;
+      }
+
+      .step-dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        margin-top: 20px;
+      }
+
+      .step-line {
+        width: 2px;
+        flex: 1;
+        min-height: 20px;
+      }
+
+      .step-content {
+        flex: 1;
+        padding: 16px 20px;
+        margin-bottom: 4px;
+        border-radius: 8px;
+        position: relative;
+        margin-left: 8px;
+        margin-bottom: 8px;
+      }
+
+      .step-num {
+        font-family: "Space Mono", monospace;
+        font-size: 10px;
+        letter-spacing: 2px;
+        margin-bottom: 4px;
+        opacity: 0.7;
+      }
+
+      .step-title {
+        font-size: 15px;
+        font-weight: 700;
+        margin-bottom: 4px;
+        line-height: 1.3;
+      }
+
+      .step-desc {
+        font-size: 12px;
+        font-weight: 300;
+        opacity: 0.7;
+        line-height: 1.5;
+      }
+
+      /* Color variants */
+      .step-trigger .step-dot {
+        background: var(--yellow);
+        box-shadow: 0 0 8px var(--yellow);
+      }
+      .step-trigger .step-line {
+        background: linear-gradient(var(--yellow), var(--orange));
+      }
+      .step-trigger .step-content {
+        background: rgba(255, 214, 0, 0.06);
+        border: 1px solid rgba(255, 214, 0, 0.2);
+      }
+      .step-trigger .step-num {
+        color: var(--yellow);
+      }
+      .step-trigger .step-title {
+        color: var(--yellow);
+      }
+
+      .step-mid .step-dot {
+        background: var(--orange);
+        box-shadow: 0 0 8px var(--orange);
+      }
+      .step-mid .step-line {
+        background: linear-gradient(var(--orange), var(--red));
+      }
+      .step-mid .step-content {
+        background: rgba(255, 107, 0, 0.06);
+        border: 1px solid rgba(255, 107, 0, 0.2);
+      }
+      .step-mid .step-num {
+        color: var(--orange);
+      }
+      .step-mid .step-title {
+        color: var(--orange);
+      }
+
+      .step-danger .step-dot {
+        background: var(--red);
+        box-shadow: 0 0 12px var(--red);
+      }
+      .step-danger .step-line {
+        background: var(--red);
+      }
+      .step-danger .step-content {
+        background: rgba(255, 45, 45, 0.08);
+        border: 1px solid rgba(255, 45, 45, 0.3);
+      }
+      .step-danger .step-num {
+        color: var(--red);
+      }
+      .step-danger .step-title {
+        color: var(--red);
+      }
+
+      .step-critical .step-dot {
+        background: var(--red);
+        box-shadow:
+          0 0 20px var(--red),
+          0 0 40px rgba(255, 45, 45, 0.4);
+        width: 16px;
+        height: 16px;
+        margin-top: 18px;
+      }
+      .step-critical .step-line {
+        background: var(--red);
+        opacity: 0.5;
+      }
+      .step-critical .step-content {
+        background: rgba(255, 45, 45, 0.12);
+        border: 1px solid rgba(255, 45, 45, 0.5);
+        padding: 20px;
+      }
+      .step-critical .step-num {
+        color: var(--red);
+      }
+      .step-critical .step-title {
+        color: var(--red);
+        font-size: 18px;
+      }
+
+      /* Loop indicator */
+      .loop-badge {
+        display: inline-block;
+        background: rgba(255, 45, 45, 0.2);
+        border: 1px solid var(--red);
+        border-radius: 20px;
+        padding: 3px 10px;
+        font-size: 11px;
+        font-family: "Space Mono", monospace;
+        color: var(--red);
+        margin-top: 8px;
+        animation: pulse 2s infinite;
+      }
+
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.5;
+        }
+      }
+
+      /* ===== CHART VISUAL ===== */
+      .chart-section {
+        margin-bottom: 80px;
+      }
+
+      .chart-wrap {
+        background: var(--mid);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 32px;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .chart-wrap::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          ellipse at 70% 30%,
+          rgba(255, 45, 45, 0.05),
+          transparent 60%
+        );
+      }
+
+      svg.price-chart {
+        width: 100%;
+        height: 220px;
+        display: block;
+      }
+
+      .chart-labels {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 12px;
+        font-size: 11px;
+        color: var(--muted);
+        font-family: "Space Mono", monospace;
+      }
+
+      /* ===== THRESHOLD SECTION ===== */
+      .threshold-section {
+        margin-bottom: 80px;
+      }
+
+      .threshold-intro {
+        background: var(--mid);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 28px;
+        margin-bottom: 24px;
+        line-height: 1.8;
+        font-size: 14px;
+        color: var(--text);
+        opacity: 0.85;
+      }
+
+      .threshold-intro strong {
+        color: var(--yellow);
+      }
+
+      .threshold-cards {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        margin-bottom: 24px;
+      }
+
+      @media (max-width: 600px) {
+        .threshold-cards {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .t-card {
+        background: var(--mid);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 24px;
+        transition: border-color 0.3s;
+      }
+
+      .t-card:hover {
+        border-color: rgba(255, 45, 45, 0.4);
+      }
+
+      .t-card-icon {
+        font-size: 28px;
+        margin-bottom: 12px;
+        display: block;
+      }
+
+      .t-card-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--orange);
+        margin-bottom: 8px;
+        font-family: "Space Mono", monospace;
+        letter-spacing: 1px;
+      }
+
+      .t-card-desc {
+        font-size: 13px;
+        line-height: 1.7;
+        color: var(--text);
+        opacity: 0.75;
+      }
+
+      /* Gamma trap visual */
+      .gamma-trap {
+        background: var(--mid);
+        border: 1px solid rgba(255, 45, 45, 0.3);
+        border-radius: 12px;
+        padding: 28px;
+        margin-bottom: 24px;
+      }
+
+      .gamma-title {
+        font-family: "Space Mono", monospace;
+        font-size: 13px;
+        color: var(--red);
+        letter-spacing: 2px;
+        margin-bottom: 20px;
+      }
+
+      .gamma-flow {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .g-box {
+        background: rgba(255, 45, 45, 0.08);
+        border: 1px solid rgba(255, 45, 45, 0.25);
+        border-radius: 8px;
+        padding: 10px 14px;
+        font-size: 12px;
+        text-align: center;
+        min-width: 100px;
+        line-height: 1.4;
+      }
+
+      .g-box strong {
+        display: block;
+        color: var(--red);
+        font-size: 13px;
+        margin-bottom: 2px;
+      }
+
+      .g-arrow {
+        color: var(--red);
+        font-size: 20px;
+        flex-shrink: 0;
+      }
+
+      /* ===== REAL CASE ===== */
+      .real-case {
+        background: linear-gradient(
+          135deg,
+          rgba(255, 45, 45, 0.06),
+          rgba(255, 107, 0, 0.04)
+        );
+        border: 1px solid rgba(255, 107, 0, 0.3);
+        border-radius: 12px;
+        padding: 28px;
+        margin-bottom: 24px;
+      }
+
+      .rc-title {
+        font-family: "Space Mono", monospace;
+        font-size: 11px;
+        letter-spacing: 3px;
+        color: var(--orange);
+        margin-bottom: 16px;
+      }
+
+      .rc-table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      .rc-table th {
+        font-size: 11px;
+        font-family: "Space Mono", monospace;
+        color: var(--muted);
+        text-align: left;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--border);
+        letter-spacing: 1px;
+      }
+
+      .rc-table td {
+        font-size: 13px;
+        padding: 10px 12px;
+        border-bottom: 1px solid rgba(30, 30, 46, 0.8);
+        vertical-align: top;
+        line-height: 1.5;
+      }
+
+      .rc-table td:first-child {
+        font-family: "Space Mono", monospace;
+        color: var(--orange);
+        font-size: 12px;
+        white-space: nowrap;
+        width: 80px;
+      }
+
+      /* ===== CONCLUSION ===== */
+      .conclusion {
+        background: var(--mid);
+        border-radius: 16px;
+        padding: 36px;
+        border: 1px solid var(--border);
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .conclusion::before {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: linear-gradient(
+          90deg,
+          var(--yellow),
+          var(--red),
+          var(--orange)
+        );
+      }
+
+      .conclusion-quote {
+        font-size: 20px;
+        font-weight: 700;
+        line-height: 1.6;
+        margin-bottom: 16px;
+        color: var(--text);
+      }
+
+      .conclusion-quote em {
+        color: var(--yellow);
+        font-style: normal;
+      }
+
+      .conclusion-sub {
+        font-size: 13px;
+        color: var(--muted);
+        line-height: 1.7;
+      }
+
+      .divider {
+        height: 1px;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          var(--border),
+          transparent
+        );
+        margin: 40px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <!-- HEADER -->
+      <div class="header">
+        <span class="header-tag">Market Mechanism</span>
+        <h1>델타 헤지 <span>현물 청산</span><br />폭락 메커니즘</h1>
+      </div>
+
+      <!-- SECTION 1: FLOW -->
+      <div class="mechanism">
+        <div class="section-title">01 — 연쇄 반응 흐름</div>
+        <div class="flow-container">
+          <div class="flow-step step-trigger">
+            <div class="step-connector">
+              <div class="step-dot"></div>
+              <div class="step-line"></div>
+            </div>
+            <div class="step-content">
+              <div class="step-num">STEP 01</div>
+              <div class="step-title">초기 하락 발생</div>
+              <div class="step-desc">
+                중동 이슈, 매크로 충격 등 외부 요인으로 주가 하락 시작
+              </div>
+            </div>
+          </div>
+
+          <div class="flow-step step-trigger">
+            <div class="step-connector">
+              <div class="step-dot"></div>
+              <div class="step-line"></div>
+            </div>
+            <div class="step-content">
+              <div class="step-num">STEP 02</div>
+              <div class="step-title">풋옵션 델타 증가</div>
+              <div class="step-desc">
+                주가 하락 → 풋옵션 가격 상승 → 델타(민감도) 커짐<br />예: 델타
+                -0.3 → -0.6으로 변화
+              </div>
+            </div>
+          </div>
+
+          <div class="flow-step step-mid">
+            <div class="step-connector">
+              <div class="step-dot"></div>
+              <div class="step-line"></div>
+            </div>
+            <div class="step-content">
+              <div class="step-num">STEP 03</div>
+              <div class="step-title">마켓메이커 자동 헤지 발동</div>
+              <div class="step-desc">
+                풋옵션 매도 포지션 보유 중인 마켓메이커<br />→ 리스크 중립
+                유지를 위해 알고리즘이 현물 매도 실행
+              </div>
+            </div>
+          </div>
+
+          <div class="flow-step step-mid">
+            <div class="step-connector">
+              <div class="step-dot"></div>
+              <div class="step-line"></div>
+            </div>
+            <div class="step-content">
+              <div class="step-num">STEP 04</div>
+              <div class="step-title">현물 매도 물량 출회</div>
+              <div class="step-desc">
+                감정 없이, 뉴스 없이 — 오직 수식대로 기계적 매도<br />대량 매도
+                물량이 시장에 쏟아짐
+              </div>
+            </div>
+          </div>
+
+          <div class="flow-step step-danger">
+            <div class="step-connector">
+              <div class="step-dot"></div>
+              <div class="step-line"></div>
+            </div>
+            <div class="step-content">
+              <div class="step-num">STEP 05</div>
+              <div class="step-title">주가 추가 하락</div>
+              <div class="step-desc">
+                매도 물량 → 주가 더 내려감 → 델타 또 증가<br />→ 현물 추가 매도
+                발동
+              </div>
+              <div class="loop-badge">↩ LOOP 반복</div>
+            </div>
+          </div>
+
+          <div class="flow-step step-danger">
+            <div class="step-connector">
+              <div class="step-dot"></div>
+              <div class="step-line"></div>
+            </div>
+            <div class="step-content">
+              <div class="step-num">STEP 06</div>
+              <div class="step-title">임계점(Threshold) 돌파</div>
+              <div class="step-desc">
+                특정 지지선 붕괴 → 다른 알고리즘·스탑로스·강제청산까지 연쇄
+                발동<br />→ 매도 주체 기하급수적 증가
+              </div>
+            </div>
+          </div>
+
+          <div class="flow-step step-critical">
+            <div class="step-connector">
+              <div class="step-dot"></div>
+              <div class="step-line"></div>
+            </div>
+            <div class="step-content">
+              <div class="step-num">RESULT</div>
+              <div class="step-title">🔥 폭락 — 닷컴보다 빠른 속도</div>
+              <div class="step-desc">
+                펀더멘탈 변화 없음. 순수하게 파생상품 헤지 구조가 만들어낸
+                기계적 폭락<br />→ 그래서 "과도한 하락"이며 반등이 나올 수 있는
+                구간
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 2: CHART -->
+      <div class="chart-section">
+        <div class="section-title">02 — 가격 & 매도량 시각화</div>
+        <div class="chart-wrap">
+          <svg
+            class="price-chart"
+            viewBox="0 0 800 220"
+            preserveAspectRatio="none"
+          >
+            <!-- Grid lines -->
+            <line
+              x1="0"
+              y1="50"
+              x2="800"
+              y2="50"
+              stroke="#1E1E2E"
+              stroke-width="1"
+            />
+            <line
+              x1="0"
+              y1="110"
+              x2="800"
+              y2="110"
+              stroke="#1E1E2E"
+              stroke-width="1"
+            />
+            <line
+              x1="0"
+              y1="170"
+              x2="800"
+              y2="170"
+              stroke="#1E1E2E"
+              stroke-width="1"
+            />
+
+            <!-- Normal price area fill -->
+            <path
+              d="M0,60 L100,55 L200,58 L280,62 L300,90 L320,115 L340,130 L360,150 L400,170 L450,185 L500,175 L600,165 L700,155 L800,150 L800,220 L0,220 Z"
+              fill="rgba(255,45,45,0.08)"
+            />
+
+            <!-- Price line -->
+            <path
+              d="M0,60 L100,55 L200,58 L280,62 L300,90 L320,115 L340,130 L360,150 L400,170 L450,185 L500,175 L600,165 L700,155 L800,150"
+              fill="none"
+              stroke="#FF2D2D"
+              stroke-width="2.5"
+              stroke-linejoin="round"
+            />
+
+            <!-- Normal phase -->
+            <path
+              d="M0,60 L100,55 L200,58 L280,62"
+              fill="none"
+              stroke="#00FF88"
+              stroke-width="2.5"
+              stroke-linejoin="round"
+            />
+
+            <!-- Threshold vertical line -->
+            <line
+              x1="290"
+              y1="0"
+              x2="290"
+              y2="220"
+              stroke="#FFD600"
+              stroke-width="1.5"
+              stroke-dasharray="6,4"
+              opacity="0.6"
+            />
+            <text
+              x="296"
+              y="30"
+              fill="#FFD600"
+              font-size="11"
+              font-family="Space Mono"
+            >
+              임계점
+            </text>
+            <text
+              x="296"
+              y="44"
+              fill="#FFD600"
+              font-size="10"
+              font-family="Space Mono"
+            >
+              THRESHOLD
+            </text>
+
+            <!-- Sell volume bars (bottom) -->
+            <rect
+              x="0"
+              y="205"
+              width="40"
+              height="3"
+              fill="#00FF88"
+              opacity="0.6"
+              rx="1"
+            />
+            <rect
+              x="50"
+              y="204"
+              width="40"
+              height="4"
+              fill="#00FF88"
+              opacity="0.6"
+              rx="1"
+            />
+            <rect
+              x="100"
+              y="205"
+              width="40"
+              height="3"
+              fill="#00FF88"
+              opacity="0.6"
+              rx="1"
+            />
+            <rect
+              x="150"
+              y="204"
+              width="40"
+              height="4"
+              fill="#FFD600"
+              opacity="0.6"
+              rx="1"
+            />
+            <rect
+              x="200"
+              y="203"
+              width="40"
+              height="5"
+              fill="#FFD600"
+              opacity="0.7"
+              rx="1"
+            />
+            <rect
+              x="250"
+              y="202"
+              width="40"
+              height="6"
+              fill="#FF6B00"
+              opacity="0.7"
+              rx="1"
+            />
+            <rect
+              x="300"
+              y="196"
+              width="40"
+              height="12"
+              fill="#FF2D2D"
+              opacity="0.8"
+              rx="1"
+            />
+            <rect
+              x="350"
+              y="190"
+              width="40"
+              height="18"
+              fill="#FF2D2D"
+              opacity="0.9"
+              rx="1"
+            />
+            <rect
+              x="400"
+              y="183"
+              width="40"
+              height="25"
+              fill="#FF2D2D"
+              rx="1"
+              filter="url(#glow)"
+            />
+            <rect
+              x="450"
+              y="186"
+              width="40"
+              height="22"
+              fill="#FF2D2D"
+              opacity="0.9"
+              rx="1"
+            />
+            <rect
+              x="500"
+              y="192"
+              width="40"
+              height="16"
+              fill="#FF6B00"
+              opacity="0.8"
+              rx="1"
+            />
+            <rect
+              x="550"
+              y="197"
+              width="40"
+              height="11"
+              fill="#FF6B00"
+              opacity="0.7"
+              rx="1"
+            />
+            <rect
+              x="600"
+              y="200"
+              width="40"
+              height="8"
+              fill="#FFD600"
+              opacity="0.6"
+              rx="1"
+            />
+            <rect
+              x="650"
+              y="202"
+              width="40"
+              height="6"
+              fill="#FFD600"
+              opacity="0.5"
+              rx="1"
+            />
+            <rect
+              x="700"
+              y="204"
+              width="40"
+              height="4"
+              fill="#00FF88"
+              opacity="0.5"
+              rx="1"
+            />
+            <rect
+              x="750"
+              y="205"
+              width="40"
+              height="3"
+              fill="#00FF88"
+              opacity="0.5"
+              rx="1"
+            />
+
+            <!-- Labels -->
+            <text
+              x="10"
+              y="75"
+              fill="#00FF88"
+              font-size="11"
+              font-family="Space Mono"
+              opacity="0.8"
+            >
+              정상
+            </text>
+            <text
+              x="430"
+              y="145"
+              fill="#FF2D2D"
+              font-size="11"
+              font-family="Space Mono"
+            >
+              🔥 폭락
+            </text>
+            <text
+              x="550"
+              y="158"
+              fill="#FF6B00"
+              font-size="11"
+              font-family="Space Mono"
+            >
+              반등
+            </text>
+
+            <!-- Y axis labels -->
+            <text
+              x="5"
+              y="48"
+              fill="#666688"
+              font-size="10"
+              font-family="Space Mono"
+            >
+              고가
+            </text>
+            <text
+              x="5"
+              y="168"
+              fill="#666688"
+              font-size="10"
+              font-family="Space Mono"
+            >
+              저가
+            </text>
+
+            <defs>
+              <filter id="glow">
+                <feGaussianBlur stdDeviation="3" result="coloredBlur" />
+                <feMerge>
+                  <feMergeNode in="coloredBlur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+          </svg>
+          <div class="chart-labels">
+            <span>▬ 주가</span>
+            <span style="color: #00ff88">▬ 정상 구간</span>
+            <span style="color: #ffd600">⋮ 임계점</span>
+            <span style="color: #ff2d2d">▮ 매도 물량</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- SECTION 3: THRESHOLD -->
+      <div class="threshold-section">
+        <div class="section-title">03 — 임계점 (Threshold / 감마 트랩)</div>
+
+        <div class="threshold-intro">
+          임계점이란 <strong>단순한 지지선 붕괴가 아닙니다.</strong><br />
+          이 지점을 건드리는 순간 — 델타 헤지 알고리즘, 스탑로스 주문, 레버리지
+          강제청산이 <strong>동시에 폭발적으로 발동</strong>되는 지점입니다.<br />
+          마치 댐이 무너지듯, 임계점 이전과 이후는
+          <strong>시장의 물리적 성격 자체가 달라집니다.</strong>
+        </div>
+
+        <div class="threshold-cards">
+          <div class="t-card">
+            <span class="t-card-icon">🎯</span>
+            <div class="t-card-title">임계점이란?</div>
+            <div class="t-card-desc">
+              특정 가격대 아래로 내려가면 수많은 알고리즘과 매도 주문이 동시
+              실행되는 가격 지점. 개인이 아닌
+              <strong>시스템들이 반응</strong>하는 트리거 레벨.
+            </div>
+          </div>
+          <div class="t-card">
+            <span class="t-card-icon">⚙️</span>
+            <div class="t-card-title">왜 기계적인가?</div>
+            <div class="t-card-desc">
+              감정, 뉴스 판단 없음. 오직 "델타가 X를 넘으면 Y만큼 매도"라는
+              수식만 실행. 모든 마켓메이커가 동일한 로직이라
+              <strong>동시 다발적으로 폭발</strong>.
+            </div>
+          </div>
+          <div class="t-card">
+            <span class="t-card-icon">📐</span>
+            <div class="t-card-title">감마(Γ)의 역할</div>
+            <div class="t-card-desc">
+              감마 = 델타의 변화 속도. 임계점 근처에서 감마가 폭발적으로 커짐 →
+              주가 조금만 내려가도
+              <strong>매도량이 기하급수적으로 증가</strong>하는 구조.
+            </div>
+          </div>
+          <div class="t-card">
+            <span class="t-card-icon">🐾</span>
+            <div class="t-card-title">동물적 감각</div>
+            <div class="t-card-desc">
+              경험 많은 투자자는 "어디쯤에서 매도 폭탄이 터질 것인가"를
+              직관적으로 감지. 이것이 아네뜨가 말한
+              <strong>"임계점을 건드렸다"</strong>의 의미.
+            </div>
+          </div>
+        </div>
+
+        <!-- Gamma Trap Flow -->
+        <div class="gamma-trap">
+          <div class="gamma-title">GAMMA TRAP — 감마 트랩 구조</div>
+          <div class="gamma-flow">
+            <div class="g-box"><strong>임계 가격</strong>근접</div>
+            <div class="g-arrow">→</div>
+            <div class="g-box"><strong>감마 급등</strong>Γ 폭발</div>
+            <div class="g-arrow">→</div>
+            <div class="g-box"><strong>델타 재조정</strong>매도량 ↑↑</div>
+            <div class="g-arrow">→</div>
+            <div class="g-box"><strong>스탑로스</strong>강제청산 동반</div>
+            <div class="g-arrow">→</div>
+            <div class="g-box" style="border-color: rgba(255, 45, 45, 0.6)">
+              <strong style="color: #ff2d2d">폭락</strong>가속화
+            </div>
+          </div>
+        </div>
+
+        <!-- Real case table -->
+        <div class="real-case">
+          <div class="rc-title">YESTERDAY — 어제 상황 분석</div>
+          <table class="rc-table">
+            <thead>
+              <tr>
+                <th>단계</th>
+                <th>발생 내용</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>발단</td>
+                <td>중동 이슈로 초기 매도 압력 발생</td>
+              </tr>
+              <tr>
+                <td>임계점</td>
+                <td>코스피 주요 지지선 붕괴 → 델타 헤지 알고리즘 일제 발동</td>
+              </tr>
+              <tr>
+                <td>연쇄반응</td>
+                <td>현물 매도 → 추가 하락 → 추가 매도의 피드백 루프 형성</td>
+              </tr>
+              <tr>
+                <td>결과</td>
+                <td>
+                  닷컴버블보다 빠른 하락 속도. 삼전·하이닉스 4월 관세 이슈
+                  수준으로 회귀
+                </td>
+              </tr>
+              <tr>
+                <td>의미</td>
+                <td>
+                  펀더멘탈 변화 아님 → 밸류 저평가 구간 진입 → "잔불정리" 후
+                  반등 가능성
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- CONCLUSION -->
+      <div class="conclusion">
+        <div class="conclusion-quote">
+          하락이 <em>폭락</em>이 된 건<br />
+          나쁜 뉴스 때문이 아니라<br />
+          <em>기계들의 연쇄 반응</em>이었다
+        </div>
+        <div class="conclusion-sub">
+          펀더멘탈은 변하지 않았다. 밸류는 싸졌다.<br />
+          임계점을 이미 건드렸다면 — 이제는 잔불 정리 구간.<br />
+          변동성은 늘 존재하지만, 기업의 가치는 그대로다.
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
